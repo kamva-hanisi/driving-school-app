@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { createHash, randomUUID } from "node:crypto";
 import dns from "node:dns/promises";
 import { once } from "node:events";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
 import jwt from "jsonwebtoken";
 import nodemailer from "nodemailer";
@@ -10,6 +9,7 @@ import pg from "pg";
 import app from "../src/app.js";
 import db from "../src/config/db.js";
 import { prepareProduction } from "../src/config/prepareProduction.js";
+import { migrateSchoolWebsite } from "../src/config/schoolMigration.js";
 import { hasBookingAccess, issueBookingAccess, publicBooking } from "../src/utils/bookingAccess.js";
 import { codes, defaultSettings, slotsForDate, validateSettings } from "../src/utils/schoolWebsite.js";
 
@@ -71,9 +71,8 @@ test("PostgreSQL booking, privacy, cancellation, enquiries and deposit flow", {
       INSERT INTO bookings (school_id, public_reference, customer_name, booking_date, booking_time, status)
       VALUES (91, 'DRV-01234567', 'Original Customer', '2099-03-02', '09:00', 'cancelled');
     `);
-    const migration = await readFile(new URL("../migrations/001_school_website.sql", import.meta.url), "utf8");
-    await setup.query(migration);
-    await setup.query(migration);
+    await migrateSchoolWebsite();
+    await migrateSchoolWebsite();
 
     delete process.env.DEFAULT_SCHOOL_ID;
     process.env.SMTP_HOST = "127.0.0.1";
