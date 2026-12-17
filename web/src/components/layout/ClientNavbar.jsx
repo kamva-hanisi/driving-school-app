@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { Link, useLocation } from "react-router-dom";
 import { Menu } from "../common/Menu";
 import useSchoolLink from "../../hooks/useSchoolLink";
+import { useSchool } from "../../context/schoolContext";
 
 function DriveEasyLogo() {
   return (
@@ -14,6 +15,7 @@ function DriveEasyLogo() {
 }
 
 export function Navbar() {
+  const { name } = useSchool();
   const [isOpen, setIsOpen] = useState(false);
   const { pathname } = useLocation();
   const { withSchoolId } = useSchoolLink();
@@ -34,7 +36,7 @@ export function Navbar() {
       <header className="site-nav">
         <Link className="site-nav__brand" onClick={closeMenu} to={withSchoolId("/")}>
           <DriveEasyLogo />
-          <span>DriveEasy</span>
+          <span>{name}</span>
         </Link>
 
         <Menu isOpen={isOpen} onToggle={() => setIsOpen((open) => !open)} />
@@ -45,6 +47,8 @@ export function Navbar() {
           id="client-navigation"
         >
           <Link className="site-nav__link" onClick={closeMenu} to={withSchoolId("/")}>Home</Link>
+          <Link className="site-nav__link" onClick={closeMenu} to={withSchoolId("/services")}>Services &amp; pricing</Link>
+          <Link className="site-nav__link" onClick={closeMenu} to={withSchoolId("/contact")}>Contact</Link>
           <Link className="site-nav__link" onClick={closeMenu} to={withSchoolId("/booking")}>Book lesson</Link>
           <Link className="site-nav__link" onClick={closeMenu} to={withSchoolId("/track-booking")}>Track booking</Link>
         </nav>

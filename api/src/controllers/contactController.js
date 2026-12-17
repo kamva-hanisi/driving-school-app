@@ -1,58 +1,34 @@
 import db from "../config/db.js";
-import { contactRecipient, sendContactEmail } from "../utils/mailer.js";
+import { sendContactEmail } from "../utils/mailer.js";
+import { readSchoolSettings, resolvePublicSchool, validEmail } from "../utils/schoolWebsite.js";
 
-const query = (sql, values = []) =>
-  db.query(sql, values).then((result) => result.rows);
+const trim = (value) => typeof value === "string" ? value.trim() : "";
 
-export const sendContactMessage = async (req, res) => {
-  try {
-    const name = req.body.name?.trim();
-    const email = req.body.email?.trim().toLowerCase();
-    const phone = req.body.phone?.trim() || null;
-    const subject = req.body.subject?.trim();
-    const message = req.body.message?.trim();
-
-    if (!name || !email || !subject || !message) {
-      return res.status(400).json({
-        message: "Name, email, subject, and message are required.",
-      });
-    }
-
-    await query(
-      `
-      INSERT INTO contact_messages
-      (name, email, phone, subject, message)
-      VALUES ($1, $2, $3, $4, $5)
-    `,
-      [name, email, phone, subject, message],
-    );
-
-    const emailResult = await sendContactEmail({
-      name,
-      email,
-      phone,
-      subject,
-      message,
-    });
-
-    if (!emailResult.sent) {
-      return res.status(201).json({
-        message:
-          "Message saved. Email delivery is not configured yet, so no email was sent.",
-        emailSent: false,
-        recipient: contactRecipient,
-      });
-    }
-
-    res.status(201).json({
-      message: "Message saved and emailed successfully",
-      emailSent: true,
-      recipient: contactRecipient,
-    });
-  } catch (error) {
-    console.error(error);
-    res.status(500).json({
-      message: "Failed to send message",
-    });
+export async function sendContactMessage(req, res) {
+  const name = trim(req.body.name);
+  const email = trim(req.body.email).toLowerCase();
+  const phone = trim(req.body.phone);
+  const subject = trim(req.body.subject);
+  const message = trim(req.body.message);
+  if (!name || name.length > 150 || !validEmail(email) || phone.length > 40 ||
+      !subject || subject.length > 150 || !message || message.length > 5000) {
+    return res.status(400).json({ message: "Enter your name, valid email, subject and message within the form limits." });
   }
-};
+
+  const schoolId = await resolvePublicSchool(req.body.school_id);
+  if (!schoolId) return res.status(404).json({ message: "Open your driving school’s booking link to send a message." });
+  const school = await readSchoolSettings(schoolId);
+  await db.query(
+    `INSERT INTO contact_messages (name, email, phone, subject, message, school_id)
+     VALUES ($1, $2, $3, $4, $5, $6)`,
+    [name, email, phone || null, subject, message, schoolId],
+  );
+
+  const recipient = school.email || (Number(process.env.DEFAULT_SCHOOL_ID) === schoolId ? process.env.CONTACT_TO_EMAIL : "");
+  try {
+    await sendContactEmail({ recipient, name, email, phone, subject, message });
+  } catch (error) {
+    console.error("Contact email could not be sent:", error.code || error.name);
+  }
+  return res.status(201).json({ message: "Your message was sent to the school." });
+}

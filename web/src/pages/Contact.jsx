@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import Button from "../components/common/Button";
 import API from "../services/api";
+import { useSchool } from "../context/schoolContext";
 
 const CONTACT_DRAFT_KEY = "driveeasy_contact_draft";
 const initialForm = {
@@ -10,11 +11,6 @@ const initialForm = {
   subject: "",
   message: "",
 };
-const contactPhone = "+27695864843";
-const contactEmail = "lucashanisi@gmail.com";
-const whatsappText = encodeURIComponent(
-  "Hi DriveEasy, I need help with driving lessons or a booking.",
-);
 
 const validators = {
   name: (value) =>
@@ -30,34 +26,15 @@ const validators = {
 };
 
 export default function Contact() {
+  const { profile, name, directions, loading, error } = useSchool();
   const [form, setForm] = useState(initialForm);
   const [touched, setTouched] = useState({});
   const [status, setStatus] = useState({ type: "", message: "" });
   const [isSubmitting, setIsSubmitting] = useState(false);
 
   useEffect(() => {
-    try {
-      const savedDraft = JSON.parse(
-        localStorage.getItem(CONTACT_DRAFT_KEY) || "null",
-      );
-
-      if (savedDraft && typeof savedDraft === "object") {
-        setForm({ ...initialForm, ...savedDraft });
-      }
-    } catch {
-      localStorage.removeItem(CONTACT_DRAFT_KEY);
-    }
+    localStorage.removeItem(CONTACT_DRAFT_KEY);
   }, []);
-
-  useEffect(() => {
-    const hasDraft = Object.values(form).some((value) => value.trim());
-
-    if (hasDraft) {
-      localStorage.setItem(CONTACT_DRAFT_KEY, JSON.stringify(form));
-    } else {
-      localStorage.removeItem(CONTACT_DRAFT_KEY);
-    }
-  }, [form]);
 
   const errors = useMemo(
     () =>
@@ -115,6 +92,7 @@ export default function Contact() {
         phone: form.phone.trim(),
         subject: form.subject.trim(),
         message: form.message.trim(),
+        school_id: profile?.schoolId,
       };
       const response = await API.post("/contact", payload);
 
@@ -126,7 +104,6 @@ export default function Contact() {
 
       setForm(initialForm);
       setTouched({});
-      localStorage.removeItem(CONTACT_DRAFT_KEY);
     } catch (error) {
       console.error("Contact form error:", error);
       setStatus({
@@ -143,45 +120,48 @@ export default function Contact() {
   return (
     <section className="contact-page">
       <div className="contact-page__header">
-        <h1>Contact Us</h1>
+        <h1>Contact {name}</h1>
         <p>
           Need help with your booking or driving lessons? Send us a message and
           we will get back to you.
         </p>
       </div>
+      {loading ? <p role="status">Loading school details…</p> : null}
+      {error ? <p role="alert">{error}</p> : null}
 
       <div className="contact-page__grid">
         <div className="contact-info">
           <h2>Get in touch</h2>
 
-          <div className="contact-info__card">
+          {profile?.phone ? <div className="contact-info__card">
             <h3>Phone</h3>
-            <a href={`tel:${contactPhone}`}>+27 69 586 4843</a>
-          </div>
+            <a href={`tel:${profile.phone}`}>{profile.phone}</a>
+          </div> : null}
 
-          <div className="contact-info__card">
+          {profile?.email ? <div className="contact-info__card">
             <h3>Email</h3>
-            <a href={`mailto:${contactEmail}`}>{contactEmail}</a>
-          </div>
+            <a href={`mailto:${profile.email}`}>{profile.email}</a>
+          </div> : null}
 
-          <div className="contact-info__card">
+          {profile?.address || directions ? <div className="contact-info__card">
             <h3>Location</h3>
-            <p>Johannesburg, South Africa</p>
-          </div>
+            {profile.address ? <p>{profile.address}</p> : null}
+            {directions ? <a href={directions}>Get directions</a> : null}
+          </div> : null}
 
-          <div className="contact-info__card">
+          {profile?.hours ? <div className="contact-info__card">
             <h3>Office Hours</h3>
-            <p>Mon - Fri: 08:00 AM - 17:00 PM</p>
-          </div>
+            <p className="business-copy">{profile.hours}</p>
+          </div> : null}
 
-          <a
+          {profile?.whatsapp ? <a
             className="whatsapp-btn"
-            href={`https://wa.me/${contactPhone.replace("+", "")}?text=${whatsappText}`}
+            href={`https://wa.me/${profile.whatsapp.slice(1)}?text=${encodeURIComponent("Hi, I have a question about a driving lesson or booking.")}`}
             rel="noreferrer"
             target="_blank"
           >
             Chat on WhatsApp
-          </a>
+          </a> : null}
         </div>
 
         <form className="contact-form" onSubmit={handleSubmit}>
@@ -202,6 +182,8 @@ export default function Contact() {
           <input
             aria-invalid={Boolean(touched.name && errors.name)}
             type="text"
+            aria-label="Full name"
+            maxLength={150}
             name="name"
             placeholder="Full Name"
             value={form.name}
@@ -215,6 +197,8 @@ export default function Contact() {
           <input
             aria-invalid={Boolean(touched.email && errors.email)}
             type="email"
+            aria-label="Email address"
+            maxLength={254}
             name="email"
             placeholder="Email Address"
             value={form.email}
@@ -228,6 +212,8 @@ export default function Contact() {
           <input
             type="text"
             name="phone"
+            aria-label="Phone number"
+            maxLength={40}
             placeholder="Phone Number"
             value={form.phone}
             onChange={handleChange}
@@ -237,6 +223,8 @@ export default function Contact() {
             aria-invalid={Boolean(touched.subject && errors.subject)}
             type="text"
             name="subject"
+            aria-label="Subject"
+            maxLength={150}
             placeholder="Subject"
             value={form.subject}
             onChange={handleChange}
@@ -249,6 +237,8 @@ export default function Contact() {
           <textarea
             aria-invalid={Boolean(touched.message && errors.message)}
             name="message"
+            aria-label="Message"
+            maxLength={5000}
             rows="6"
             placeholder="Write your message..."
             value={form.message}
@@ -258,13 +248,11 @@ export default function Contact() {
           <div className="contact-form__meta">
             {touched.message && errors.message ? (
               <span className="field-error">{errors.message}</span>
-            ) : (
-              <span>Draft saves automatically.</span>
-            )}
+            ) : null}
             <span>{messageCharacters} characters</span>
           </div>
 
-          <Button disabled={isSubmitting || hasErrors} type="submit">
+          <Button disabled={isSubmitting || hasErrors || !profile?.schoolId} type="submit">
             {isSubmitting ? "Sending..." : "Send Message"}
           </Button>
         </form>

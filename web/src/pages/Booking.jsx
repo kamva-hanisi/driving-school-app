@@ -1,15 +1,20 @@
 import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import API from "../services/api";
 import StepSelectCode from "../components/booking/StepSelectCode";
 import StepService from "../components/booking/StepService";
 import StepDateTime from "../components/booking/StepDateTime";
 import StepUserDetails from "../components/booking/StepUserDetails";
 import useSchoolLink from "../hooks/useSchoolLink";
+import { isValidPhoneNumber } from "react-phone-number-input";
+import { useSchool } from "../context/schoolContext";
+import { saveBookingAccess } from "../services/bookingAccess";
 
 export default function Booking() {
   const navigate = useNavigate();
-  const { schoolId, withSchoolId } = useSchoolLink();
+  const { withSchoolId } = useSchoolLink();
+  const { profile, loading, error: schoolError, name } = useSchool();
+  const schoolId = profile?.schoolId;
   const [step, setStep] = useState(1);
   const [formData, setFormData] = useState({});
   const [isSubmitting, setIsSubmitting] = useState(false);
@@ -41,6 +46,7 @@ export default function Booking() {
       phone: formData.phone.trim(),
       selectedCode: formData.selectedCode,
       selectedService: formData.selectedService,
+      offer_id: formData.offer?.id,
       bookingDate: formData.bookingDate,
       bookingTime: formData.bookingTime,
       school_id: schoolId,
@@ -57,12 +63,12 @@ export default function Booking() {
         throw new Error("Booking reference was not returned");
       }
 
+      saveBookingAccess(bookingReference, bookingResponse.data.accessToken);
       navigate(withSchoolId(`/booking/review/${bookingReference}`), {
         state: {
           bookingMessage:
             bookingResponse.data?.message ||
             "Your booking was submitted successfully. We will contact you soon.",
-          booking: bookingResponse.data?.booking || null,
         },
       });
     } catch (err) {
@@ -76,19 +82,30 @@ export default function Booking() {
     }
   };
 
-  const isDetailsStepIncomplete = !formData.name?.trim() || !formData.phone?.trim();
+  const isDetailsStepIncomplete =
+    !formData.name?.trim() ||
+    !formData.phoneCountry ||
+    !formData.phone?.trim() ||
+    !isValidPhoneNumber(formData.phone) ||
+    Boolean(profile?.onlinePayments && formData.offer?.deposit && !formData.email?.trim());
 
   return (
     <main className="booking-page">
       <div className="booking-card booking-card--intro">
-        <h1 className="booking-card__title">Client booking form</h1>
+        <h1 className="booking-card__title">Book with {name}</h1>
         <p className="booking-card__text">
-          Clients can book lessons here without creating an account. Every
-          booking goes straight to the driving school team.
+          Choose a service and send a booking request to the school.
         </p>
         {error ? <p className="form-status form-status--error">{error}</p> : null}
+        {schoolError ? <p role="alert">{schoolError}</p> : null}
+        {loading ? <p role="status">Loading the school’s booking form…</p> : null}
+        {schoolId ? <p><Link to={withSchoolId("/services")}>See services and prices</Link> · <Link to={withSchoolId("/terms")}>Booking terms</Link> · <Link to={withSchoolId("/privacy")}>Privacy policy</Link></p> : null}
+        {step === 4 && profile?.onlinePayments && formData.offer?.deposit ? (
+          <p>Enter your email to pay the R{formData.offer.deposit.toFixed(2)} deposit and receive a receipt.</p>
+        ) : null}
       </div>
 
+      {schoolId ? <>
       <div className="booking-progress" aria-label="Booking progress">
         {steps.map((label, index) => (
           <span
@@ -111,6 +128,7 @@ export default function Booking() {
       )}
       {step === 2 && (
         <StepService
+          offers={profile.services}
           formData={formData}
           setFormData={setFormData}
           next={next}
@@ -136,6 +154,7 @@ export default function Booking() {
           submitDisabled={isDetailsStepIncomplete}
         />
       )}
+      </> : null}
     </main>
   );
 }

@@ -1,0 +1,41 @@
+.business-page {
+  width: min(100% - 2rem, 72rem);
+  margin: 0 auto;
+  padding: clamp(2rem, 5vw, 4rem) 0;
+}
+
+.business-section {
+  margin: 2rem 0;
+}
+
+.business-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 16rem), 1fr));
+  gap: 1rem;
+}
+
+.business-panel {
+  border: 1px solid #d6dde2;
+  border-radius: 0.75rem;
+  padding: 1.25rem;
+}
+
+.business-page a:not(.btn) {
+  text-decoration: underline;
+}
+
+.business-copy {
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+
+.booking-manage {
+  display: grid;
+  gap: 0.9rem;
+  margin-top: 1.25rem;
+}
+
+.booking-manage section {
+  display: grid;
+  gap: 0.65rem;
+}

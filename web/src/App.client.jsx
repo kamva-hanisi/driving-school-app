@@ -9,6 +9,10 @@ import {
 } from "./pages";
 import { Footer, Navbar } from "./components/layout";
 import useSchoolLink from "./hooks/useSchoolLink";
+import Contact from "./pages/Contact";
+import Services from "./pages/Services";
+import Policy from "./pages/Policy";
+import SchoolProvider from "./context/SchoolProvider.jsx";
 
 function ClientFallback() {
   const { withSchoolId } = useSchoolLink();
@@ -21,6 +25,10 @@ function ClientApp() {
       <Navbar />
       <Routes>
         <Route path="/" element={<Home />} />
+        <Route path="/services" element={<Services />} />
+        <Route path="/contact" element={<Contact />} />
+        <Route path="/privacy" element={<Policy kind="privacy" />} />
+        <Route path="/terms" element={<Policy kind="terms" />} />
         <Route path="/booking" element={<Booking />} />
         <Route path="/booking/review/:reference" element={<BookingReview />} />
         <Route path="/booking/status/:reference" element={<BookingStatus />} />
@@ -35,7 +43,7 @@ function ClientApp() {
 export default function App() {
   return (
     <BrowserRouter basename={import.meta.env.BASE_URL}>
-      <ClientApp />
+      <SchoolProvider><ClientApp /></SchoolProvider>
     </BrowserRouter>
   );
 }

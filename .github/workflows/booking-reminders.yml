@@ -1,0 +1,40 @@
+name: Send booking reminders
+
+on:
+  schedule:
+    - cron: "7,22,37,52 * * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+jobs:
+  reminders:
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Run booking reminder job
+        env:
+          REMINDER_ENDPOINT: ${{ secrets.REMINDER_ENDPOINT }}
+          REMINDER_JOB_SECRET: ${{ secrets.REMINDER_JOB_SECRET }}
+        run: |
+          node --input-type=module <<'JS'
+          const { REMINDER_ENDPOINT, REMINDER_JOB_SECRET } = process.env;
+          if (!REMINDER_ENDPOINT || !REMINDER_JOB_SECRET) {
+            console.log("Booking reminders are not configured.");
+            process.exit(0);
+          }
+          const endpoint = new URL(REMINDER_ENDPOINT);
+          if (endpoint.protocol !== "https:") throw new Error("The reminder endpoint must use HTTPS.");
+          const response = await fetch(endpoint, {
+            method: "POST",
+            headers: { Authorization: "Bearer " + REMINDER_JOB_SECRET },
+            redirect: "error",
+            signal: AbortSignal.timeout(35000),
+          });
+          if (!response.ok) throw new Error("The reminder job returned HTTP " + response.status);
+          const { sent } = await response.json();
+          console.log("Reminders sent:", sent);
+          JS

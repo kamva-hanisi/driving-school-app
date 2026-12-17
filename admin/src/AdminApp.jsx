@@ -5,6 +5,7 @@ import Posters from "./pages/Posters";
 import Register from "./pages/Register";
 import Settings from "./pages/Settings";
 import Team from "./pages/Team";
+import SchoolWebsite from "./pages/SchoolWebsite";
 import { Navbar } from "./components/layout";
 import ProtectedRoute from "./routes/ProtectedRoute";
 
@@ -48,6 +49,8 @@ function AdminRoutes() {
             </ProtectedRoute>
           }
         />
+        <Route path="/school" element={<ProtectedRoute><SchoolWebsite key="school" /></ProtectedRoute>} />
+        <Route path="/enquiries" element={<ProtectedRoute><SchoolWebsite key="enquiries" inbox /></ProtectedRoute>} />
         <Route path="*" element={<Navigate replace to="/" />} />
       </Routes>
     </div>

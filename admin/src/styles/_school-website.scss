@@ -1,0 +1,48 @@
+.school-editor,
+.school-fields {
+  display: grid;
+  gap: 1rem;
+  min-width: 0;
+}
+
+.school-fields {
+  padding: 0;
+  border: 0;
+}
+
+.school-form-grid,
+.school-row {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 12rem), 1fr));
+  gap: 0.75rem;
+}
+
+.school-editor label {
+  display: grid;
+  gap: 0.3rem;
+}
+
+.school-row {
+  margin: 1rem 0;
+  padding-bottom: 1rem;
+  border-bottom: 1px solid #d8dee4;
+  align-items: start;
+}
+
+.school-row fieldset {
+  min-width: 0;
+}
+
+.school-row .school-checkbox {
+  display: flex;
+  align-items: center;
+}
+
+.school-description {
+  grid-column: 1 / -1;
+}
+
+.school-enquiry p {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}

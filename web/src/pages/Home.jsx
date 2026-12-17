@@ -7,6 +7,7 @@ import Testimonials from "./Testimonials";
 import About from "./About";
 import FAQAccordion from "../components/common/FAQAccordion";
 import useSchoolLink from "../hooks/useSchoolLink";
+import { useSchool } from "../context/schoolContext";
 
 import AboutImage from "../assets/about-drive.webp";
 
@@ -65,6 +66,7 @@ const journeySteps = [
 ];
 
 export default function Home() {
+  const { profile, name } = useSchool();
   const { hash } = useLocation();
   const { withSchoolId } = useSchoolLink();
 
@@ -83,14 +85,12 @@ export default function Home() {
       <section className="hero-banner">
         <div className="hero-banner__content">
           <div className="hero_top">
-            <span className="hero__label">Flat, fast, learner-first</span>
             <h1 className="hero__title">
               Book your next driving lesson with confidence.
             </h1>
             <p className="hero__text">
-              Schedule Code 8, Code 10, or Code 14 lessons through a cleaner
-              booking flow designed for speed, trust, and a more professional
-              client experience and get your license faster.
+              Book Code 8, Code 10, or Code 14 driving lessons with {name}.
+              {profile?.serviceAreas ? ` Serving ${profile.serviceAreas}.` : ""}
             </p>
             <div className="hero__actions">
               <Link to={withSchoolId("/booking")}>
@@ -98,6 +98,9 @@ export default function Home() {
               </Link>
               <Link className="hero__ghost-link" to={withSchoolId("/track-booking")}>
                 Track booking
+              </Link>
+              <Link className="hero__ghost-link" to={withSchoolId("/services")}>
+                Services and pricing
               </Link>
             </div>
           </div>
@@ -154,14 +157,29 @@ export default function Home() {
 
       <section id="testimonials" className="testimonials home-band home-band--split">
         <h2 className="testimonials__title">What Our Learners Say</h2>
-        <Testimonials />
+        {profile?.reviewsUrl ? <a href={profile.reviewsUrl}>Read reviews of {name}</a> :
+          name === "DriveEasy" ? <Testimonials /> :
+          <p><Link to={withSchoolId("/contact")}>Ask {name} about their lessons.</Link></p>}
       </section>
 
       <section id="about" className="about-section">
         <div className="about-image">
-          <img src={AboutImage} alt="About DriveEasy" />
+          <img src={AboutImage} alt="Driving instruction" />
         </div>
-        <About embedded />
+        {name !== "DriveEasy" ? (
+          <div>
+            <h2>About {name}</h2>
+            {profile?.instructorDetails ? <p className="business-copy">{profile.instructorDetails}</p> : null}
+            {profile?.vehicleDetails ? <p className="business-copy">{profile.vehicleDetails}</p> : null}
+            <Link to={withSchoolId("/contact")}>Contact {name}</Link>
+          </div>
+        ) : (
+          <div>
+            <About embedded />
+            {profile?.instructorDetails ? <p className="business-copy">{profile.instructorDetails}</p> : null}
+            {profile?.vehicleDetails ? <p className="business-copy">{profile.vehicleDetails}</p> : null}
+          </div>
+        )}
       </section>
 
       <FAQAccordion />

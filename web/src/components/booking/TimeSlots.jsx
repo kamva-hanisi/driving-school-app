@@ -1,75 +1,37 @@
 import { useEffect, useState } from "react";
 import API from "../../services/api";
+import { bookingAccess } from "../../services/bookingAccess";
 
-export default function TimeSlots({ date, schoolId, selectedTime, setTime }) {
-  const [unavailable, setUnavailable] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [error, setError] = useState("");
-
-  const slots = ["09:00", "10:00", "11:00", "12:00", "13:00", "14:00"];
+export default function TimeSlots({ date, schoolId, code, service, offerId, bookingReference, selectedTime, setTime }) {
+  const [result, setResult] = useState(null);
+  const key = [date, schoolId, code, service, offerId, bookingReference].join("|");
+  const current = result?.key === key ? result : null;
 
   useEffect(() => {
-    if (!date) {
-      setUnavailable([]);
-      setError("");
-      return;
-    }
-
-    let ignore = false;
-
-    const loadUnavailableSlots = async () => {
-      try {
-        setIsLoading(true);
-        setError("");
-        const res = await API.get("/bookings/unavailable", {
-          params: {
-            date,
-            ...(schoolId ? { school_id: schoolId } : {}),
-          },
+    const controller = new AbortController();
+    const path = bookingReference ? "/bookings/public/" + bookingReference + "/availability" : "/bookings/availability";
+    API.get(path, {
+      params: { date, school_id: schoolId, code, service, offer_id: offerId },
+      signal: controller.signal,
+      ...(bookingReference ? bookingAccess(bookingReference) : {}),
+    }).then(({ data }) => setResult({ key, slots: data }))
+      .catch((error) => {
+        if (!controller.signal.aborted) setResult({
+          key, error: error.response?.data?.message || "Unable to load available times.",
         });
-
-        if (!ignore) {
-          setUnavailable(res.data);
-        }
-      } catch {
-        if (!ignore) {
-          setUnavailable([]);
-          setError("Unable to load time slots right now.");
-        }
-      } finally {
-        if (!ignore) {
-          setIsLoading(false);
-        }
-      }
-    };
-
-    loadUnavailableSlots();
-
-    return () => {
-      ignore = true;
-    };
-  }, [date, schoolId]);
+      });
+    return () => controller.abort();
+  }, [date, schoolId, code, service, offerId, bookingReference, key]);
 
   return (
     <div className="time-slots-wrap">
-      {isLoading ? (
-        <p className="field__hint">Loading available slots...</p>
-      ) : null}
-      {error ? <p className="form-status form-status--error">{error}</p> : null}
+      {!current ? <p role="status" className="field__hint">Loading available times…</p> : null}
+      {current?.error ? <p role="alert" className="form-status form-status--error">{current.error}</p> : null}
+      {current?.slots?.length === 0 ? <p className="field__hint">No times are available on this date.</p> : null}
       <div className="time-slots">
-        {slots.map((time) => (
-          <button
-            key={time}
-            className={[
-              unavailable.includes(time) ? "disabled" : "",
-              selectedTime === time ? "selected" : "",
-            ]
-              .filter(Boolean)
-              .join(" ")}
-            disabled={isLoading || unavailable.includes(time)}
-            onClick={() => setTime(time)}
-            type="button"
-          >
+        {current?.slots?.map((time) => (
+          <button key={time} className={selectedTime === time ? "selected" : ""}
+            aria-pressed={selectedTime === time} onClick={() => setTime(time)} type="button">
             {time}
           </button>
         ))}

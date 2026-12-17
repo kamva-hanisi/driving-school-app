@@ -4,6 +4,10 @@ import cors from "cors";
 import authRoutes from "./routes/authRoutes.js";
 import bookingRoutes from "./routes/bookingRoutes.js";
 import contactRoutes from "./routes/contactRoutes.js";
+import schoolRoutes from "./routes/schoolRoutes.js";
+import paymentRoutes from "./routes/paymentRoutes.js";
+import reminderRoutes from "./routes/reminderRoutes.js";
+import { receivePayment } from "./controllers/paymentController.js";
 import { pingDatabase } from "./config/db.js";
 
 const app = express();
@@ -41,6 +45,7 @@ const corsOptions =
 
 // Global middleware for cross-origin requests and JSON request parsing.
 app.use(cors(corsOptions));
+app.post("/api/payments/webhook", express.raw({ type: "application/x-www-form-urlencoded", limit: "16kb" }), receivePayment);
 app.use(express.json());
 
 app.get("/", (_req, res) => {
@@ -65,5 +70,17 @@ app.get("/api/health", async (_req, res) => {
 app.use("/api/auth", authRoutes);
 app.use("/api/bookings", bookingRoutes);
 app.use("/api/contact", contactRoutes);
+app.use("/api/schools", schoolRoutes);
+app.use("/api/payments", paymentRoutes);
+app.use("/api/reminders", reminderRoutes);
+
+app.use((error, _req, res, next) => {
+  if (res.headersSent) return next(error);
+  if (error.status === 400 || error.status === 413) {
+    return res.status(error.status).json({ message: "Invalid request body." });
+  }
+  console.error("API request failed:", error.code || error.name);
+  return res.status(500).json({ message: "The request could not be completed. Please try again." });
+});
 
 export default app;

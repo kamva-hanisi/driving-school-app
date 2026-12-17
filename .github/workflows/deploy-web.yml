@@ -37,6 +37,29 @@ jobs:
         working-directory: web
         run: npm ci
 
+      - name: Verify the production API
+        env:
+          VITE_API_URL: ${{ secrets.VITE_API_URL }}
+        run: |
+          node --input-type=module <<'JS'
+          let api;
+          try {
+            api = new URL(process.env.VITE_API_URL);
+          } catch {
+            throw new Error("Set VITE_API_URL to the deployed HTTPS API root, including /api.");
+          }
+          if (api.protocol !== "https:" || api.username || api.password || api.search || api.hash ||
+              !api.pathname.replace(/\/+$/, "").endsWith("/api")) {
+            throw new Error("VITE_API_URL must point to the deployed HTTPS API root, including /api.");
+          }
+          const healthUrl = new URL(api.href.replace(/\/+$/, "") + "/health");
+          const health = await fetch(healthUrl, { signal: AbortSignal.timeout(15000) }).catch(() => null);
+          const status = health?.ok ? await health.json().catch(() => null) : null;
+          if (status?.status !== "ok" || status.database !== "connected") {
+            throw new Error("The production API health check failed. Verify the deployment and its database connection.");
+          }
+          JS
+
       - name: Build web app
         working-directory: web
         env:

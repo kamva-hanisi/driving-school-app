@@ -6,6 +6,7 @@ const formatDate = (value) =>
   }).format(new Date(value));
 
 const formatTime = (value) => String(value).slice(0, 5);
+const rand = new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR" });
 const hasLongValue = (values) =>
   values.some((value) => String(value || "").trim().length > 16);
 
@@ -94,7 +95,7 @@ export default function BookingTable({
 
             <div className="booking-detail">
               <span className="booking-detail__label">Service</span>
-              <strong>{booking.service}</strong>
+              <strong>{booking.booked_offer?.title || booking.service}</strong>
             </div>
 
             <div className="booking-detail">
@@ -106,8 +107,22 @@ export default function BookingTable({
               <span className="booking-detail__label">Time</span>
               <strong>{formatTime(booking.booking_time)}</strong>
             </div>
+            {booking.deposit_amount_cents ? (
+              <div className="booking-detail">
+                <span className="booking-detail__label">Online deposit</span>
+                <strong>{rand.format(booking.deposit_amount_cents / 100)} {booking.deposit_paid_at ? "paid" : "due"}</strong>
+              </div>
+            ) : null}
           </div>
 
+          {booking.change_request ? (
+            <div className="booking-card-item__footer">
+              <p>{booking.change_request.type === "cancel" ? "Cancellation requested" :
+                `Reschedule requested for ${formatDate(booking.change_request.date)} at ${booking.change_request.time}`}</p>
+              <button className="btn btn--dark" type="button" onClick={() => onStatusChange(booking.id, "approve")}>Approve request</button>
+              <button className="btn btn--secondary" type="button" onClick={() => onStatusChange(booking.id, "decline")}>Decline request</button>
+            </div>
+          ) : null}
           <div className="booking-card-item__footer">
             <label className="booking-card-item__control">
               <span className="booking-detail__label">Update status</span>

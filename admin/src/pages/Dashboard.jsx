@@ -136,6 +136,8 @@ export default function Dashboard() {
         }
 
         await API.delete(`/bookings/${bookingId}`);
+      } else if (action === "approve" || action === "decline") {
+        await API.patch(`/bookings/${bookingId}/change`, { decision: action });
       } else {
         await API.patch(`/bookings/${bookingId}/status`, { status: action });
       }

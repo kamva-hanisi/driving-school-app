@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from "react-router-dom";
 import API from "../services/api";
 import { downloadBookingCard } from "../utils/downloadBookingCard";
 import useSchoolLink from "../hooks/useSchoolLink";
+import { bookingAccess } from "../services/bookingAccess";
 
 const formatDate = (value) =>
   new Intl.DateTimeFormat("en-ZA", {
@@ -36,37 +37,34 @@ const formatDateTime = (value) => {
 export default function BookingReview() {
   const { reference } = useParams();
   const { state } = useLocation();
-  const [booking, setBooking] = useState(state?.booking || null);
+  const [booking, setBooking] = useState(null);
   const [draft, setDraft] = useState({
-    name: state?.booking?.name || "",
-    phone: state?.booking?.phone || "",
-    email: state?.booking?.email || "",
+    name: "",
+    phone: "",
+    email: "",
   });
   const [editingField, setEditingField] = useState("");
   const [error, setError] = useState("");
   const [successMessage, setSuccessMessage] = useState(
     state?.bookingMessage || "",
   );
-  const [isLoading, setIsLoading] = useState(
-    !state?.booking ||
-      (!state.booking.created_at && !state.booking.updated_at),
-  );
+  const [isLoading, setIsLoading] = useState(true);
   const [isSaving, setIsSaving] = useState(false);
   const cardRef = useRef(null);
   const { withSchoolId } = useSchoolLink();
 
   useEffect(() => {
-    if (booking?.created_at || booking?.updated_at) {
-      return;
-    }
-
     let ignore = false;
 
     const loadBooking = async () => {
       try {
-        const response = await API.get(`/bookings/public/${reference}`);
+        const response = await API.get(`/bookings/public/${reference}`, bookingAccess(reference));
 
         if (!ignore) {
+          if (!response.data.verified) {
+            setError("Open your secure booking link to review personal details.");
+            return;
+          }
           setBooking(response.data);
           setDraft({
             name: response.data.name || "",
@@ -94,19 +92,7 @@ export default function BookingReview() {
     return () => {
       ignore = true;
     };
-  }, [booking?.created_at, booking?.updated_at, reference]);
-
-  useEffect(() => {
-    if (!booking) {
-      return;
-    }
-
-    setDraft({
-      name: booking.name || "",
-      phone: booking.phone || "",
-      email: booking.email || "",
-    });
-  }, [booking]);
+  }, [reference]);
 
   const handleDraftChange = (field, value) => {
     setDraft((current) => ({
@@ -141,7 +127,7 @@ export default function BookingReview() {
         name: draft.name,
         phone: draft.phone,
         email: draft.email,
-      });
+      }, bookingAccess(reference));
 
       setBooking(response.data.booking);
       setDraft({
@@ -164,6 +150,8 @@ export default function BookingReview() {
   };
 
   const renderEditableField = (field, label) => {
+    const canEdit = ["pending", "confirmed"].includes(booking.status) &&
+      (field !== "email" || !booking.depositAmount);
     const value = draft[field] || "";
     const displayValue =
       field === "email" ? value || "No email provided" : value || "Not provided";
@@ -186,7 +174,7 @@ export default function BookingReview() {
             >
               Cancel
             </button>
-          ) : (
+          ) : canEdit ? (
             <button
               className="booking-detail__edit"
               onClick={() => handleEditStart(field)}
@@ -194,7 +182,7 @@ export default function BookingReview() {
             >
               Edit
             </button>
-          )}
+          ) : null}
         </div>
 
         {editingField === field ? (
@@ -239,7 +227,7 @@ export default function BookingReview() {
           <p className="field__hint">Loading booking review...</p>
         ) : null}
         {error ? (
-          <p className="form-status form-status--error">{error}</p>
+          <p className="form-status form-status--error" role="alert">{error}</p>
         ) : null}
 
         {booking ? (
@@ -272,7 +260,7 @@ export default function BookingReview() {
               </div>
               <div className="booking-detail">
                 <span className="booking-detail__label">Service</span>
-                <strong>{booking.service}</strong>
+                <strong>{booking.offer?.title || booking.service}</strong>
               </div>
               <div className="booking-detail">
                 <span className="booking-detail__label">Date</span>
@@ -307,6 +295,7 @@ export default function BookingReview() {
               })
             }
             type="button"
+            disabled={!booking}
           >
             Download reference
           </button>

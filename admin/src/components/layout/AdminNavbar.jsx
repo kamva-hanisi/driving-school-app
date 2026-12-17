@@ -58,6 +58,8 @@ export function Navbar() {
               ) : null}
               <Link className="site-nav__link" onClick={closeMenu} to="/posters">Posters</Link>
               <Link className="site-nav__link" onClick={closeMenu} to="/settings">Settings</Link>
+              <Link className="site-nav__link" onClick={closeMenu} to="/school">School website</Link>
+              <Link className="site-nav__link" onClick={closeMenu} to="/enquiries">Enquiries</Link>
               <span className="dropdown-user">{user?.name || "Admin"}</span>
               <button
                 className="site-nav__link site-nav__link--button"

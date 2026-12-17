@@ -34,6 +34,9 @@ export default function TrackBooking() {
             <span className="field__label">Booking reference</span>
             <input
               className="field__input"
+              pattern="[Dd][Rr][Vv]-[A-Fa-f0-9]{8}([A-Fa-f0-9]{16})?"
+              title="Enter the booking reference beginning with DRV-."
+              required
               onChange={(event) => setReference(event.target.value)}
               placeholder="Example: DRV-1A2B3C4D"
               value={reference}

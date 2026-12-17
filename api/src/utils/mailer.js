@@ -2,9 +2,6 @@ import nodemailer from "nodemailer";
 
 const getEnv = (key) => process.env[key]?.trim();
 
-export const contactRecipient =
-  getEnv("CONTACT_TO_EMAIL") || "lucashanisi@gmail.com";
-
 const hasSmtpConfig = () =>
   Boolean(getEnv("SMTP_HOST") && getEnv("SMTP_USER") && getEnv("SMTP_PASS"));
 
@@ -21,6 +18,9 @@ const createTransporter = () => {
       user: getEnv("SMTP_USER"),
       pass: getEnv("SMTP_PASS"),
     },
+    connectionTimeout: 5000,
+    greetingTimeout: 5000,
+    socketTimeout: 10000,
   });
 };
 
@@ -32,7 +32,8 @@ const escapeHtml = (value) =>
     .replaceAll('"', "&quot;")
     .replaceAll("'", "&#039;");
 
-export const sendContactEmail = async ({ name, email, phone, subject, message }) => {
+export const sendContactEmail = async ({ recipient, name, email, phone, subject, message }) => {
+  if (!recipient) return { sent: false };
   const transporter = createTransporter();
 
   if (!transporter) {
@@ -51,7 +52,7 @@ export const sendContactEmail = async ({ name, email, phone, subject, message })
 
   await transporter.sendMail({
     from: `"DriveEasy Contact" <${fromAddress}>`,
-    to: contactRecipient,
+    to: recipient,
     replyTo: email,
     subject: `DriveEasy contact: ${subject}`,
     text: [
@@ -74,3 +75,16 @@ export const sendContactEmail = async ({ name, email, phone, subject, message })
 
   return { sent: true };
 };
+
+export async function sendBookingEmail({ to, replyTo, fromName, subject, text }) {
+  const transporter = createTransporter();
+  if (!transporter || !to) return false;
+  await transporter.sendMail({
+    from: getEnv("MAIL_FROM") || { name: fromName, address: getEnv("SMTP_USER") },
+    to,
+    replyTo: replyTo || undefined,
+    subject,
+    text,
+  });
+  return true;
+}

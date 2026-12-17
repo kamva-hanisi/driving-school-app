@@ -4,7 +4,7 @@ import { useSearchParams } from "react-router-dom";
 export default function useSchoolLink() {
   const [searchParams] = useSearchParams();
   const requestedSchoolId = searchParams.get("school_id")?.trim() || "";
-  const schoolId = /^\d+$/.test(requestedSchoolId) ? requestedSchoolId : "";
+  const schoolId = requestedSchoolId;
 
   const withSchoolId = useCallback(
     (path) => {

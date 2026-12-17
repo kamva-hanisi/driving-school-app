@@ -1,10 +1,16 @@
 import Button from "../common/Button";
 
-export default function StepService({ next, prev, formData, setFormData }) {
+const rand = new Intl.NumberFormat("en-ZA", { style: "currency", currency: "ZAR" });
+
+export default function StepService({ next, prev, formData, setFormData, offers }) {
   const services = ["Driving Lesson", "Test Booking", "Car Hire"];
 
-  const handleServiceSelect = (service) => {
-    setFormData({ ...formData, selectedService: service });
+  const choices = services.flatMap((service) => {
+    const options = offers.filter((offer) => offer.code === formData.selectedCode && offer.service === service);
+    return options.length ? options : [{ service }];
+  });
+  const handleServiceSelect = (offer) => {
+    setFormData({ ...formData, selectedService: offer.service, offer: offer.id ? offer : null, bookingTime: "" });
     next();
   };
 
@@ -15,14 +21,14 @@ export default function StepService({ next, prev, formData, setFormData }) {
         Pick the service you want so we can tailor the rest of the booking flow.
       </p>
       <div className="option-list">
-        {services.map((service) => (
+        {choices.map((offer) => (
           <Button
-            key={service}
-            onClick={() => handleServiceSelect(service)}
+            key={offer.id || offer.service}
+            onClick={() => handleServiceSelect(offer)}
             className="option-button"
             variant="option"
           >
-            {service}
+            {offer.title || offer.service}{offer.price != null ? " · " + rand.format(offer.price) : ""}
           </Button>
         ))}
       </div>

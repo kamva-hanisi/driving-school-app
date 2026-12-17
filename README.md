@@ -104,7 +104,24 @@ the client and admin origins so CORS accepts both deployments. The deployed
 registration page is available at `/register` on the admin project's domain.
 
 The GitHub Pages workflow builds from `web/` and reads `VITE_API_URL` from the
-repository's GitHub Actions secrets.
+repository's GitHub Actions secrets. Set it to the production HTTPS API URL ending in
+`/api`. The workflow checks the API and database connection before publishing the site.
+
+## Configure The School Website
+
+Run `npm --prefix api run migrate` against the existing PostgreSQL database before starting the updated API. The migration adds school settings, enquiries by school, booking change requests, reminders and online deposits. It keeps existing bookings and enquiries. Legacy enquiries without a school ID remain in the database and are excluded from tenant inboxes until the operator assigns their school.
+
+Sign in as the owner and open **School website**. Enter the school’s public name, contact details, service areas, lesson prices, policies and payment instructions. Use the weekly schedule for regular slots, closed dates for holidays, and dated changes to account for instructor or vehicle availability. Enquiries appear in **Enquiries** even when email forwarding is unavailable. Staff approve or decline booking changes from the booking card.
+
+The public school link includes its school ID. The root URL selects the only active school when there is one. If it should point to a particular school in a multi-school deployment, set `DEFAULT_SCHOOL_ID` to that school’s ID.
+
+Set `PUBLIC_CLIENT_URL` to the public site root including its deployment path. Configure SMTP to send booking acknowledgements, secure links, status updates, reminders and deposit receipts. To enable the included GitHub Actions reminder schedule, set `REMINDER_ENDPOINT` to the complete HTTPS URL for `/api/reminders` and add the same `REMINDER_JOB_SECRET` to the API and GitHub Actions secrets. The endpoint sends up to four due reminders per run.
+
+Run `npm --prefix api run configure:driveeasy` after migrating to populate DriveEasy’s missing website settings and initial catalogue. The command finds the school through its active owner account. Set `DRIVEEASY_OWNER_EMAIL` if the production owner uses another sign-in email, then set `DEFAULT_SCHOOL_ID` to the school ID reported by the command. Adjust prices, hours and policies in **School website**.
+
+For online deposits, configure Payfast Custom Integration. Set `PAYFAST_SCHOOL_ID` to DriveEasy’s school ID and add `PAYFAST_MERCHANT_ID`, `PAYFAST_MERCHANT_KEY` and `PAYFAST_PASSPHRASE` from the same Payfast account to the API environment. Set `PUBLIC_API_URL` and `PUBLIC_CLIENT_URL` to public HTTPS URLs. Payfast posts its notification to the API’s `/api/payments/webhook` endpoint. Start with `PAYFAST_SANDBOX=true` and sandbox credentials. After checkout and receipt delivery are verified, use the live account credentials and `PAYFAST_SANDBOX=false`. Staff issue refunds through the merchant dashboard. [Payfast Custom Integration](https://developers.payfast.co.za/documentation)
+
+Run `npm --prefix api test` for the unit checks. With `BOOKING_TEST_POSTGRES=1`, the API test also uses a temporary schema on a loopback PostgreSQL database and simulates Payfast and SMTP.
 
 ## Engineering Focus
 

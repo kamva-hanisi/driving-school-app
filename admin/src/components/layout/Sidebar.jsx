@@ -21,6 +21,8 @@ export default function Sidebar() {
         {user?.role === "owner" ? <Link to="/team">Team</Link> : null}
         <Link to="/posters">Posters</Link>
         <Link to="/settings">Settings</Link>
+        <Link to="/school">School website</Link>
+        <Link to="/enquiries">Enquiries</Link>
         <a href={bookingPath} rel="noreferrer" target="_blank">
           Client website
         </a>

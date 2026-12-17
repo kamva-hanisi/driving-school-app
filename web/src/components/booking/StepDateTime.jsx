@@ -38,6 +38,7 @@ export default function StepDateTime({
             name="bookingDate"
             onChange={handleChange}
             type="date"
+            min={new Intl.DateTimeFormat("sv-SE", { timeZone: "Africa/Johannesburg" }).format(new Date())}
             value={formData.bookingDate || ""}
           />
         </label>
@@ -47,6 +48,9 @@ export default function StepDateTime({
             <TimeSlots
               date={formData.bookingDate}
               schoolId={schoolId}
+              code={formData.selectedCode}
+              service={formData.selectedService}
+              offerId={formData.offer?.id}
               selectedTime={formData.bookingTime}
               setTime={handleTimeSelect}
             />
