@@ -196,19 +196,24 @@ test("PostgreSQL booking, privacy, cancellation, enquiries and deposit flow", {
     assert.deepEqual((await api("POST", "/reminders", {}, process.env.REMINDER_JOB_SECRET)).data, { sent: 0 });
     assert.equal(mail.filter((message) => message.text.includes("Reminder:")).length, 1);
 
-    await setup.query("INSERT INTO users (id, school_id, role, name, email) VALUES (3, 93, 'owner', 'DriveEasy Owner', 'launch-owner@example.test')");
+    await setup.query(`INSERT INTO users (id, school_id, role, name, email) VALUES
+      (3, NULL, 'admin', 'DriveEasy Owner', 'launch-owner@example.test'),
+      (4, 91, 'admin', 'Another Staff Member', 'another-staff@example.test')`);
     process.env.VERCEL_ENV = "production";
-    process.env.DRIVEEASY_OWNER_EMAIL = "launch-owner@example.test";
+    process.env.DRIVEEASY_OWNER_EMAIL = "another-staff@example.test";
     process.env.DEFAULT_SCHOOL_ID = "8";
     delete process.env.PUBLIC_CLIENT_URL;
     delete process.env.PUBLIC_API_URL;
     delete process.env.PAYFAST_SCHOOL_ID;
+    await assert.rejects(prepareProduction(), { code: "DRIVEEASY_OWNER_REQUIRED" });
+    process.env.DRIVEEASY_OWNER_EMAIL = "launch-owner@example.test";
     await Promise.all([prepareProduction(), prepareProduction()]);
     const driveEasy = await api("GET", "/schools/public");
-    assert.equal(driveEasy.data.schoolId, 93);
+    assert.equal(driveEasy.data.schoolId, 3);
     assert.equal(driveEasy.data.name, "DriveEasy");
     assert.equal(driveEasy.data.services.length, 12);
-    assert.equal(process.env.PAYFAST_SCHOOL_ID, "93");
+    assert.equal(process.env.PAYFAST_SCHOOL_ID, "3");
+    assert.equal((await setup.query("SELECT role FROM users WHERE id = 3")).rows[0].role, "owner");
     assert.equal((await api("GET", "/schools/public?school_id=91")).data.name, "Test School");
   } finally {
     globalThis.fetch = fetchLocal;

@@ -1,6 +1,7 @@
 import db from "../config/db.js";
 import bcrypt from "bcryptjs";
 import jwt from "jsonwebtoken";
+import { assignOwnSchoolIfMissing } from "../utils/schoolOwner.js";
 
 const query = async (sql, values = []) => {
   const result = await db.query(sql, values);
@@ -31,23 +32,6 @@ const formatUser = (user) => ({
 const findUserByEmail = async (email) => {
   const users = await query("SELECT * FROM users WHERE email = $1 LIMIT 1", [email]);
   return users[0] || null;
-};
-
-const assignOwnSchoolIfMissing = async (user) => {
-  if (user.role === "super_admin") {
-    return user;
-  }
-
-  if (!user.school_id) {
-    await query("UPDATE users SET school_id = id WHERE id = $1", [user.id]);
-  }
-
-  if (user.role === "admin" && Number(user.school_id || user.id) === Number(user.id)) {
-    await query("UPDATE users SET role = 'owner' WHERE id = $1", [user.id]);
-  }
-
-  const users = await query("SELECT * FROM users WHERE id = $1 LIMIT 1", [user.id]);
-  return users[0] || user;
 };
 
 export const register = async (req, res) => {

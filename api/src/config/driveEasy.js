@@ -1,4 +1,5 @@
 import { bookingTransaction, defaultSettings, lockSchoolSchedule, validateSettings } from "../utils/schoolWebsite.js";
+import { assignOwnSchoolIfMissing } from "../utils/schoolOwner.js";
 
 const email = "lucashanisi@gmail.com";
 const phone = "+27695864843";
@@ -44,17 +45,19 @@ export async function configureDriveEasy({ forProduction = false } = {}) {
   const owner = process.env.DRIVEEASY_OWNER_EMAIL?.trim().toLowerCase() || email;
   return bookingTransaction(async (client) => {
     const { rows } = await client.query(
-      `SELECT DISTINCT school_id FROM users
-       WHERE lower(email) = $1 AND role = 'owner' AND school_id IS NOT NULL
-         AND COALESCE(account_status, 'active') = 'active'`,
-      [owner],
+      `SELECT id, school_id, role FROM users
+       WHERE lower(btrim(email)) = $1 AND COALESCE(account_status, 'active') = 'active'
+         AND (role = 'owner' OR ($2 AND role = 'admin' AND COALESCE(school_id, id) = id))
+       FOR UPDATE`,
+      [owner, forProduction],
     );
     if (rows.length !== 1) {
       const error = new Error("A unique active DriveEasy owner account is required.");
       error.code = "DRIVEEASY_OWNER_REQUIRED";
       throw error;
     }
-    const id = rows[0].school_id;
+    const account = await assignOwnSchoolIfMissing(rows[0], client);
+    const id = account.school_id;
     if (!forProduction && process.env.DEFAULT_SCHOOL_ID && Number(process.env.DEFAULT_SCHOOL_ID) !== Number(id)) {
       throw new Error("The configured default school differs from the DriveEasy owner’s school.");
     }
