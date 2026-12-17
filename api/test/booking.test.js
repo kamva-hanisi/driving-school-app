@@ -9,6 +9,7 @@ import nodemailer from "nodemailer";
 import pg from "pg";
 import app from "../src/app.js";
 import db from "../src/config/db.js";
+import { prepareProduction } from "../src/config/prepareProduction.js";
 import { hasBookingAccess, issueBookingAccess, publicBooking } from "../src/utils/bookingAccess.js";
 import { codes, defaultSettings, slotsForDate, validateSettings } from "../src/utils/schoolWebsite.js";
 
@@ -195,6 +196,21 @@ test("PostgreSQL booking, privacy, cancellation, enquiries and deposit flow", {
     assert.deepEqual((await api("POST", "/reminders", {}, process.env.REMINDER_JOB_SECRET)).data, { sent: 1 });
     assert.deepEqual((await api("POST", "/reminders", {}, process.env.REMINDER_JOB_SECRET)).data, { sent: 0 });
     assert.equal(mail.filter((message) => message.text.includes("Reminder:")).length, 1);
+
+    await setup.query("INSERT INTO users (id, school_id, role, name, email) VALUES (3, 93, 'owner', 'DriveEasy Owner', 'launch-owner@example.test')");
+    process.env.VERCEL_ENV = "production";
+    process.env.DRIVEEASY_OWNER_EMAIL = "launch-owner@example.test";
+    process.env.DEFAULT_SCHOOL_ID = "8";
+    delete process.env.PUBLIC_CLIENT_URL;
+    delete process.env.PUBLIC_API_URL;
+    delete process.env.PAYFAST_SCHOOL_ID;
+    await Promise.all([prepareProduction(), prepareProduction()]);
+    const driveEasy = await api("GET", "/schools/public");
+    assert.equal(driveEasy.data.schoolId, 93);
+    assert.equal(driveEasy.data.name, "DriveEasy");
+    assert.equal(driveEasy.data.services.length, 12);
+    assert.equal(process.env.PAYFAST_SCHOOL_ID, "93");
+    assert.equal((await api("GET", "/schools/public?school_id=91")).data.name, "Test School");
   } finally {
     globalThis.fetch = fetchLocal;
     dns.lookup = lookup;

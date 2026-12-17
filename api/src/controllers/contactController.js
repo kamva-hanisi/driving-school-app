@@ -25,10 +25,12 @@ export async function sendContactMessage(req, res) {
   );
 
   const recipient = school.email || (Number(process.env.DEFAULT_SCHOOL_ID) === schoolId ? process.env.CONTACT_TO_EMAIL : "");
+  let emailSent = false;
   try {
-    await sendContactEmail({ recipient, name, email, phone, subject, message });
+    const result = await sendContactEmail({ recipient, name, email, phone, subject, message });
+    emailSent = result.sent;
   } catch (error) {
     console.error("Contact email could not be sent:", error.code || error.name);
   }
-  return res.status(201).json({ message: "Your message was sent to the school." });
+  return res.status(201).json({ message: "Your message was sent to the school.", emailSent });
 }

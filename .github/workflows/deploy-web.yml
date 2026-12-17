@@ -6,6 +6,7 @@ on:
       - main
     paths:
       - "web/**"
+      - "api/**"
       - ".github/workflows/deploy-web.yml"
   workflow_dispatch:
 
@@ -52,12 +53,21 @@ jobs:
               !api.pathname.replace(/\/+$/, "").endsWith("/api")) {
             throw new Error("VITE_API_URL must point to the deployed HTTPS API root, including /api.");
           }
-          const healthUrl = new URL(api.href.replace(/\/+$/, "") + "/health");
-          const health = await fetch(healthUrl, { signal: AbortSignal.timeout(15000) }).catch(() => null);
-          const status = health?.ok ? await health.json().catch(() => null) : null;
-          if (status?.status !== "ok" || status.database !== "connected") {
-            throw new Error("The production API health check failed. Verify the deployment and its database connection.");
+          const base = api.href.replace(/\/+$/, "");
+          async function read(path) {
+            try {
+              const response = await fetch(base + path, { signal: AbortSignal.timeout(10000) });
+              return response.ok ? await response.json() : null;
+            } catch {
+              return null;
+            }
           }
+          for (let attempt = 0; attempt < 8; attempt++) {
+            const [health, school] = await Promise.all([read("/health"), read("/schools/public")]);
+            if (health?.database === "connected" && school?.name === "DriveEasy" && school.services?.length) process.exit(0);
+            if (attempt < 7) await new Promise((resolve) => setTimeout(resolve, 10000));
+          }
+          throw new Error("The production API is not ready to accept DriveEasy bookings. Check the Vercel deployment, database migration, and default school.");
           JS
 
       - name: Build web app
