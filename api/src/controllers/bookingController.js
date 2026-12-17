@@ -135,6 +135,9 @@ export const createBooking = async (req, res) => {
       message: "Enter a valid phone number with its country calling code",
     });
   }
+  if (!process.env.JWT_SECRET?.trim()) {
+    return res.status(503).json({ message: "Booking access is temporarily unavailable.", errorCode: "BOOKING_SIGNING_UNAVAILABLE" });
+  }
 
   try {
     const schoolId = await resolvePublicSchool(req.body.school_id);
@@ -164,7 +167,9 @@ export const createBooking = async (req, res) => {
       accessToken: result.accessToken,
     });
   } catch (error) {
-    return res.status(500).json({ message: "Failed to create booking" });
+    const errorCode = typeof error.code === "string" && /^[A-Z0-9]{5}$/.test(error.code) ? error.code : "BOOKING_CREATE_FAILED";
+    console.error("Booking creation failed", { errorCode, constraint: error.constraint, column: error.column });
+    return res.status(500).json({ message: "Failed to create booking", errorCode });
   }
 };
 

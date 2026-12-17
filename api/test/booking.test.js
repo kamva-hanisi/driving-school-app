@@ -62,14 +62,14 @@ test("PostgreSQL booking, privacy, cancellation, enquiries and deposit flow", {
     await setup.query(`
       CREATE TABLE users (id bigint PRIMARY KEY, school_id bigint, role text, name text, email text, account_status text);
       CREATE TABLE bookings (
-        id serial PRIMARY KEY, school_id bigint, public_reference text UNIQUE, customer_name text,
-        customer_email text, customer_phone text, code text, service text, booking_date date,
+        id serial PRIMARY KEY, school_id bigint, public_reference varchar(16) UNIQUE, customer_name text,
+        customer_email text NOT NULL, customer_phone text, code text, service text, booking_date date,
         booking_time time, status text, created_at timestamptz DEFAULT now(), updated_at timestamptz DEFAULT now()
       );
       CREATE TABLE contact_messages (id serial PRIMARY KEY, name text, email text, phone text, subject text, message text);
       INSERT INTO users (id, school_id, role, name) VALUES (1, 91, 'owner', 'Test Owner'), (2, 92, 'owner', 'Another Owner');
-      INSERT INTO bookings (school_id, public_reference, customer_name, booking_date, booking_time, status)
-      VALUES (91, 'DRV-01234567', 'Original Customer', '2099-03-02', '09:00', 'cancelled');
+      INSERT INTO bookings (school_id, public_reference, customer_name, customer_email, booking_date, booking_time, status)
+      VALUES (91, 'DRV-01234567', 'Original Customer', 'legacy@example.test', '2099-03-02', '09:00', 'cancelled');
     `);
     await migrateSchoolWebsite();
     await migrateSchoolWebsite();
@@ -186,6 +186,12 @@ test("PostgreSQL booking, privacy, cancellation, enquiries and deposit flow", {
     assert.equal((await api("POST", path + "/change", { type: "cancel" }, accessToken)).status, 201);
     assert.equal((await api("PATCH", "/bookings/" + record.id + "/change", { decision: "approve" }, owner)).status, 200);
     assert.deepEqual((await api("GET", available)).data, ["09:00", "10:00", "11:00"]);
+    const noEmail = await api("POST", "/bookings", {
+      ...payload, school_id: 92, offer_id: null, email: null, date: "2099-03-03",
+    });
+    assert.equal(noEmail.status, 201);
+    assert.equal(noEmail.data.booking.email, null);
+    assert.match(noEmail.data.booking.reference, /^DRV-[A-F0-9]{24}$/);
 
     await setup.query(`INSERT INTO bookings (school_id, public_reference, customer_name, customer_email,
       booking_date, booking_time, status, code, service)
